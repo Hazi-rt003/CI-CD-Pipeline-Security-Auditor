@@ -1,14 +1,12 @@
-
 import json
 import subprocess
 from pathlib import Path
 
+from app.scanners.findings import SCANNER_DEPENDENCIES, create_finding
+
 
 def determine_severity(vulnerability):
-    """
-    Use the severity label supplied by the vulnerability database
-    when available. Do not invent a severity if it is unavailable.
-    """
+    """Extract and normalize severity from OSV vulnerability data."""
 
     database_specific = vulnerability.get("database_specific", {})
 
@@ -18,10 +16,15 @@ def determine_severity(vulnerability):
         if isinstance(severity, str):
             severity = severity.upper()
 
-            if severity in {
-                "CRITICAL", "HIGH", "MEDIUM", "LOW"
-            }:
-                return severity.title()
+            severity_mapping = {
+                "CRITICAL": "Critical",
+                "HIGH": "High",
+                "MODERATE": "Medium",
+                "MEDIUM": "Medium",
+                "LOW": "Low"
+            }
+
+            return severity_mapping.get(severity, "Unknown")
 
     return "Unknown"
 
@@ -79,19 +82,20 @@ def convert_vulnerability_to_finding(
             "whether a patched version or alternative package is available."
         )
 
-    return {
-        "rule_id": f"OSV-{vulnerability_id}",
-        "title": f"Vulnerable dependency: {package_name}",
-        "severity": determine_severity(vulnerability),
-        "file": source_path,
-        "description": description,
-        "recommendation": recommendation,
-        "package": package_name,
-        "version": package_version,
-        "ecosystem": ecosystem,
-        "vulnerability_id": vulnerability_id,
-        "fixed_version": fixed_version
-    }
+    return create_finding(
+        SCANNER_DEPENDENCIES,
+        f"OSV-{vulnerability_id}",
+        f"Vulnerable dependency: {package_name}",
+        determine_severity(vulnerability),
+        source_path,
+        description,
+        recommendation,
+        package=package_name,
+        version=package_version,
+        ecosystem=ecosystem,
+        vulnerability_id=vulnerability_id,
+        fixed_version=fixed_version
+    )
 
 
 def scan_dependencies(repository_path):

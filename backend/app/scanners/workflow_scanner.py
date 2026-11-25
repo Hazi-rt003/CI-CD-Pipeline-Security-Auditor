@@ -1,20 +1,19 @@
-
 from pathlib import Path
 import re
 import yaml
 
+from app.scanners.findings import SCANNER_WORKFLOW
+from app.scanners.findings import create_finding as _create_finding
+
 
 def create_finding(rule_id, title, severity, file_path,
                    description, recommendation):
+    """Create a standard finding attributed to the workflow scanner."""
 
-    return {
-        "rule_id": rule_id,
-        "title": title,
-        "severity": severity,
-        "file": str(file_path),
-        "description": description,
-        "recommendation": recommendation
-    }
+    return _create_finding(
+        SCANNER_WORKFLOW, rule_id, title, severity, file_path,
+        description, recommendation
+    )
 
 
 def get_workflow_steps(workflow_data):
@@ -176,6 +175,12 @@ def scan_repository(repository_path):
     workflow_files += list(workflow_directory.glob("*.yaml"))
 
     for workflow_file in workflow_files:
-        findings.extend(scan_workflow_file(workflow_file))
+        for finding in scan_workflow_file(workflow_file):
+            # Report paths relative to the repository, like the
+            # other scanners, e.g. ".github/workflows/ci.yml".
+            finding["file"] = workflow_file.relative_to(
+                repository_path
+            ).as_posix()
+            findings.append(finding)
 
     return findings
