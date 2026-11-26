@@ -114,3 +114,19 @@ def test_vulnerable_repository_contains_secret():
     files = {finding["file"] for finding in findings}
 
     assert "settings.py" in files
+
+
+def test_same_secret_in_several_commits_reported_once(tmp_path):
+    leaks = [
+        make_leak(tmp_path, Commit="a" * 40),
+        make_leak(tmp_path, Commit="b" * 40),
+        make_leak(tmp_path, Commit="c" * 40, StartLine=9),
+    ]
+
+    findings = run_with_output(
+        tmp_path, LEAKS_FOUND_EXIT_CODE, json.dumps(leaks)
+    )
+
+    assert len(findings) == 2
+    assert findings[0]["occurrences"] == 2
+    assert findings[1]["occurrences"] == 1

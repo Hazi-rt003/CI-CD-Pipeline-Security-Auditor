@@ -144,8 +144,22 @@ def scan_secrets(repository_path, include_history=True):
     if not isinstance(leaks, list):
         return []
 
-    return [
-        convert_leak_to_finding(leak, repository_path)
-        for leak in leaks
-        if isinstance(leak, dict)
-    ]
+    # In history mode Gitleaks reports a secret once for every commit
+    # that contains it. Report each (rule, file, line) once, with the
+    # number of commits it was seen in.
+    findings = {}
+
+    for leak in leaks:
+        if not isinstance(leak, dict):
+            continue
+
+        finding = convert_leak_to_finding(leak, repository_path)
+        key = (finding["rule_id"], finding["file"], finding["line"])
+
+        if key in findings:
+            findings[key]["occurrences"] += 1
+        else:
+            finding["occurrences"] = 1
+            findings[key] = finding
+
+    return list(findings.values())

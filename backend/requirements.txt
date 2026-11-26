@@ -1,7 +1,9 @@
 fastapi
 uvicorn
 sqlalchemy
-psycopg
+psycopg[binary]
 pyyaml
 python-multipart
+python-dotenv
 pytest
+httpx

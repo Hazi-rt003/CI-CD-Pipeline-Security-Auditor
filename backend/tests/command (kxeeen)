@@ -1,6 +1,0 @@
-V=/tmp/claude-1000/-home-triza-Documents-PROJECTS-CI-CD-Pipeline-Security-Auditor/0faaabdd-098b-4849-8bd5-7e440cf78041/scratchpad/venv; python3 -m venv $V && $V/bin/pip install -q pyyaml pytest fastapi 2>&1 | tail -2; cd "/home/triza/Documents/PROJECTS/CI CD Pipeline Security Auditor/backend" && $V/bin/python -m pytest -q 2>&1 | tail -5; $V/bin/python -c "
-from app.scanners.secret_scanner import scan_secrets
-from app.scanners.workflow_scanner import scan_repository
-import json
-print(json.dumps(scan_secrets('$(dirname $V)/leaktest'), indent=1))
-print(json.dumps(scan_repository('../test_repositories/vulnerable')[0], indent=1))"
