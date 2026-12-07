@@ -65,21 +65,28 @@ def repository_name(location):
     return Path(location).name or location
 
 
-def clone_repository(url, destination):
-    """Clone a remote repository (full history, so Gitleaks can scan it)."""
+GIT_ENVIRONMENT = {
+    "GIT_TERMINAL_PROMPT": "0",     # never wait for a password prompt
+    "GIT_ALLOW_PROTOCOL": "https",  # also applies to submodules/redirects
+}
 
-    environment = {
-        **os.environ,
-        "GIT_TERMINAL_PROMPT": "0",     # never wait for a password prompt
-        "GIT_ALLOW_PROTOCOL": "https",  # also applies to submodules/redirects
-    }
+
+def run_git(arguments, timeout, input=None, offline=False):
+    """Run a Git command, raising RepositoryError if it fails."""
+
+    environment = {**os.environ, **GIT_ENVIRONMENT}
+
+    if offline:
+        # Never download skipped files on demand.
+        environment["GIT_NO_LAZY_FETCH"] = "1"
 
     try:
         result = subprocess.run(
-            ["git", "clone", "--quiet", "--", url, str(destination)],
+            ["git", *arguments],
+            input=input,
             capture_output=True,
             text=True,
-            timeout=config.CLONE_TIMEOUT_SECONDS,
+            timeout=timeout,
             env=environment
         )
 
@@ -87,13 +94,134 @@ def clone_repository(url, destination):
         raise RepositoryError("Git is not installed on the server.")
 
     except subprocess.TimeoutExpired:
-        raise RepositoryError("Cloning the repository timed out.")
+        raise RepositoryError(
+            f"Cloning the repository timed out after {timeout} seconds. "
+            "The repository may be very large or the network slow; "
+            "increase CLONE_TIMEOUT_SECONDS in backend/.env to allow "
+            "more time."
+        )
 
     if result.returncode != 0:
         message = result.stderr.strip() or "unknown error"
-        raise RepositoryError(
-            f"Could not clone the repository: {message}"
+        raise RepositoryError(f"Could not clone the repository: {message}")
+
+    return result.stdout
+
+
+def escape_sparse_pattern(path):
+    """Escape a file path for use as an exact sparse-checkout pattern."""
+
+    escaped = "".join(
+        "\\" + character if character in "\\*?[]!#" else character
+        for character in path
+    )
+
+    return "/" + escaped
+
+
+#: Dependency manifests and lockfiles are always downloaded, however
+#: large, because OSV-Scanner needs them.
+DEPENDENCY_FILES = {
+    "package-lock.json", "npm-shrinkwrap.json", "yarn.lock",
+    "pnpm-lock.yaml", "bun.lock", "composer.lock", "Gemfile.lock",
+    "Pipfile.lock", "poetry.lock", "uv.lock", "pdm.lock", "Cargo.lock",
+    "go.mod", "go.sum", "pubspec.lock", "mix.lock", "packages.lock.json",
+    "gradle.lockfile", "pom.xml", "conan.lock", "renv.lock",
+}
+
+
+def is_dependency_file(path):
+    name = path.rsplit("/", 1)[-1]
+
+    return (
+        name in DEPENDENCY_FILES
+        or (name.startswith("requirements") and name.endswith(".txt"))
+    )
+
+
+def skipped_files(repository):
+    """Files in the latest commit whose content was not downloaded
+    because it is larger than CLONE_MAX_FILE_SIZE (dependency files
+    excluded: those are fetched during checkout)."""
+
+    tree = run_git(
+        ["-C", str(repository), "ls-tree", "-r", "-z", "HEAD"],
+        timeout=60
+    )
+
+    paths_by_object = {}
+
+    for entry in tree.split("\0"):
+        if not entry:
+            continue
+
+        metadata, path = entry.split("\t", 1)
+        _, object_type, object_id = metadata.split()
+
+        if object_type == "blob" and not is_dependency_file(path):
+            paths_by_object.setdefault(object_id, []).append(path)
+
+    if not paths_by_object:
+        return []
+
+    status = run_git(
+        ["-C", str(repository), "cat-file", "--batch-check"],
+        timeout=60,
+        input="\n".join(paths_by_object) + "\n",
+        offline=True
+    )
+
+    return [
+        path
+        for line in status.splitlines()
+        if line.endswith(" missing")
+        for path in paths_by_object.get(line.split()[0], [])
+    ]
+
+
+def clone_repository(url, destination):
+    """Clone a remote repository quickly enough to scan on slow networks.
+
+    Only the last CLONE_DEPTH commits are fetched, and files larger than
+    CLONE_MAX_FILE_SIZE are left out of both the history and the
+    checked-out files.
+    """
+
+    timeout = config.CLONE_TIMEOUT_SECONDS
+    arguments = ["clone", "--quiet", "--no-checkout", "--no-tags"]
+
+    if config.CLONE_DEPTH > 0:
+        arguments.append(f"--depth={config.CLONE_DEPTH}")
+
+    if config.CLONE_MAX_FILE_SIZE:
+        arguments.append(f"--filter=blob:limit={config.CLONE_MAX_FILE_SIZE}")
+
+    run_git([*arguments, "--", url, str(destination)], timeout=timeout)
+
+    # An empty repository has no commit to check out.
+    try:
+        run_git(["-C", str(destination), "rev-parse", "--verify", "HEAD"],
+                timeout=30)
+    except RepositoryError:
+        return
+
+    large_files = skipped_files(destination)
+
+    if large_files:
+        # Check out everything except the files that were not downloaded.
+        patterns = ["/*"] + [
+            "!" + escape_sparse_pattern(path) for path in large_files
+        ]
+        run_git(
+            ["-C", str(destination), "sparse-checkout", "set", "--no-cone",
+             "--stdin"],
+            timeout=60,
+            input="\n".join(patterns) + "\n"
         )
+
+    # Downloads any large dependency files; everything else is local.
+    run_git(["-C", str(destination), "checkout", "--quiet"],
+            timeout=timeout)
 
 
 def get_commit_sha(repository_path):

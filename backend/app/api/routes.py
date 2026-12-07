@@ -9,8 +9,10 @@ from app.database.session import get_db
 from app.schemas.scan import FindingOut, RepositoryOut, ScanCreate, ScanOut
 from app.services.report_service import (
     build_csv_report,
+    build_excel_report,
     build_html_report,
     build_json_report,
+    build_pdf_report,
 )
 from app.services.repository_service import RepositoryError
 from app.services.scan_service import (
@@ -130,9 +132,15 @@ def list_findings(
 
 
 REPORT_FORMATS = {
-    "html": ("text/html; charset=utf-8", build_html_report),
-    "csv": ("text/csv; charset=utf-8", build_csv_report),
-    "json": ("application/json", build_json_report),
+    "html": ("text/html; charset=utf-8", "html", build_html_report),
+    "pdf": ("application/pdf", "pdf", build_pdf_report),
+    "excel": (
+        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        "xlsx",
+        build_excel_report,
+    ),
+    "csv": ("text/csv; charset=utf-8", "csv", build_csv_report),
+    "json": ("application/json", "json", build_json_report),
 }
 
 
@@ -143,7 +151,7 @@ REPORT_FORMATS = {
 )
 def download_report(
     scan_id: int,
-    format: Literal["html", "csv", "json"] = "html",
+    format: Literal["html", "pdf", "excel", "csv", "json"] = "html",
     download: bool = True,
     db=Depends(get_db)
 ):
@@ -157,7 +165,7 @@ def download_report(
             status_code=409, detail="The scan has not finished yet."
         )
 
-    media_type, build = REPORT_FORMATS[format]
+    media_type, extension, build = REPORT_FORMATS[format]
     headers = {
         # The report shows untrusted text; forbid scripts as a second
         # line of defence behind HTML escaping.
@@ -167,7 +175,7 @@ def download_report(
 
     if download:
         headers["Content-Disposition"] = (
-            f'attachment; filename="security-report-scan-{scan.id}.{format}"'
+            f'attachment; filename="security-report-scan-{scan.id}.{extension}"'
         )
 
     return Response(build(scan), media_type=media_type, headers=headers)

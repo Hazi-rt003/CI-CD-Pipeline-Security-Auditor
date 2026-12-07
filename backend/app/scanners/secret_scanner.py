@@ -1,4 +1,5 @@
 import json
+import os
 import subprocess
 from pathlib import Path
 
@@ -13,6 +14,34 @@ LEAKS_FOUND_EXIT_CODE = 2
 SECRET_SEVERITY = "High"
 
 
+def history_is_complete(repository_path):
+    """Check that every file version in the Git history was downloaded.
+
+    Large files are skipped when cloning. Git cannot show the history
+    of a skipped file, and Gitleaks would then silently report nothing,
+    so only the current files are scanned in that case.
+    """
+
+    try:
+        result = subprocess.run(
+            ["git", "-C", str(repository_path), "rev-list", "--objects",
+             "--all", "--missing=print"],
+            capture_output=True,
+            text=True,
+            timeout=120,
+            env={**os.environ, "GIT_NO_LAZY_FETCH": "1"}
+        )
+    except (FileNotFoundError, subprocess.TimeoutExpired):
+        return False
+
+    if result.returncode != 0:
+        return False
+
+    return not any(
+        line.startswith("?") for line in result.stdout.splitlines()
+    )
+
+
 def build_command(repository_path, include_history):
     """Build the Gitleaks command for a repository.
 
@@ -22,7 +51,11 @@ def build_command(repository_path, include_history):
     are scanned.
     """
 
-    if include_history and (repository_path / ".git").exists():
+    if (
+        include_history
+        and (repository_path / ".git").exists()
+        and history_is_complete(repository_path)
+    ):
         mode = "git"
     else:
         mode = "dir"

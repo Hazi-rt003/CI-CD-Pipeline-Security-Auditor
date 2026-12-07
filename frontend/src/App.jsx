@@ -1,5 +1,6 @@
 import { Link, NavLink, Route, Routes } from "react-router-dom";
 
+import SettingsMenu from "./components/SettingsMenu.jsx";
 import Dashboard from "./pages/Dashboard.jsx";
 import History from "./pages/History.jsx";
 import ScanDetail from "./pages/ScanDetail.jsx";
@@ -19,6 +20,7 @@ export default function App() {
             <NavLink to="/" end>Dashboard</NavLink>
             <NavLink to="/history">Scan history</NavLink>
           </nav>
+          <SettingsMenu />
         </div>
       </header>
 

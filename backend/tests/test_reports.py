@@ -95,6 +95,39 @@ def test_report_rejects_unknown_format_and_missing_scan(scan_id):
     client, scan = scan_id
 
     assert client.get(
-        f"/api/scans/{scan}/report", params={"format": "pdf"}
+        f"/api/scans/{scan}/report", params={"format": "xml"}
     ).status_code == 422
     assert client.get("/api/scans/9999/report").status_code == 404
+
+
+def test_pdf_report(scan_id):
+    client, scan = scan_id
+
+    response = client.get(f"/api/scans/{scan}/report", params={"format": "pdf"})
+
+    assert response.status_code == 200
+    assert response.headers["content-type"] == "application/pdf"
+    assert response.headers["content-disposition"].endswith('.pdf"')
+    assert response.content.startswith(b"%PDF")
+
+
+def test_excel_report_prevents_formula_injection(scan_id):
+    from openpyxl import load_workbook
+
+    client, scan = scan_id
+
+    response = client.get(
+        f"/api/scans/{scan}/report", params={"format": "excel"}
+    )
+
+    assert response.status_code == 200
+    assert response.headers["content-disposition"].endswith('.xlsx"')
+
+    workbook = load_workbook(io.BytesIO(response.content))
+    findings = workbook["Findings"]
+    description = findings["G2"]
+
+    assert findings["A2"].value == "High"
+    assert description.data_type == "s"
+    assert description.value.startswith("=HYPERLINK")
+    assert "Summary" in workbook.sheetnames

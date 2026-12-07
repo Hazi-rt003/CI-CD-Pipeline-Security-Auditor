@@ -172,12 +172,15 @@ export default function ScanDetail() {
 function ReportMenu({ scanId }) {
   return (
     <div className="report-actions">
+      <a className="button" href={api.reportUrl(scanId, "pdf")} download>
+        Download PDF
+      </a>
+      <a className="button" href={api.reportUrl(scanId, "excel")} download>
+        Download Excel
+      </a>
       <a className="button" href={api.reportUrl(scanId, "html", false)} target="_blank" rel="noreferrer">
         View report
       </a>
-      <a className="button" href={api.reportUrl(scanId, "html")}>HTML</a>
-      <a className="button" href={api.reportUrl(scanId, "csv")}>CSV</a>
-      <a className="button" href={api.reportUrl(scanId, "json")}>JSON</a>
     </div>
   );
 }

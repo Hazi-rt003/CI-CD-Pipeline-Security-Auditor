@@ -96,9 +96,24 @@ def test_history_mode_selected_for_git_repository(tmp_path):
 
     (tmp_path / ".git").mkdir()
 
-    assert build_command(tmp_path, include_history=True)[1] == "git"
-    assert build_command(tmp_path, include_history=False)[1] == "dir"
-    assert "--redact" in build_command(tmp_path, include_history=True)
+    with patch(
+        "app.scanners.secret_scanner.history_is_complete",
+        return_value=True
+    ):
+        assert build_command(tmp_path, include_history=True)[1] == "git"
+        assert build_command(tmp_path, include_history=False)[1] == "dir"
+        assert "--redact" in build_command(tmp_path, include_history=True)
+
+
+def test_incomplete_history_falls_back_to_current_files(tmp_path):
+    # Large files skipped while cloning make Git history unreadable.
+    (tmp_path / ".git").mkdir()
+
+    with patch(
+        "app.scanners.secret_scanner.history_is_complete",
+        return_value=False
+    ):
+        assert build_command(tmp_path, include_history=True)[1] == "dir"
 
 
 @pytest.mark.skipif(

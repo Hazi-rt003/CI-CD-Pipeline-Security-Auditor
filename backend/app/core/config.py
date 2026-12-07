@@ -33,7 +33,17 @@ ALLOW_LOCAL_REPOSITORIES = _as_bool(
     os.getenv("ALLOW_LOCAL_REPOSITORIES", "false")
 )
 
-CLONE_TIMEOUT_SECONDS = int(os.getenv("CLONE_TIMEOUT_SECONDS", "300"))
+CLONE_TIMEOUT_SECONDS = int(os.getenv("CLONE_TIMEOUT_SECONDS", "600"))
+
+# Only the most recent commits are cloned, so large or old repositories
+# can still be scanned on a slow connection. Gitleaks checks this many
+# commits of history. Set to 0 to clone the full history.
+CLONE_DEPTH = int(os.getenv("CLONE_DEPTH", "50"))
+
+# Files larger than this (e.g. images, videos, ML models) are not
+# downloaded. They cannot contain workflows or dependency manifests and
+# are not worth scanning for secrets. Uses Git's size syntax: 500k, 1m.
+CLONE_MAX_FILE_SIZE = os.getenv("CLONE_MAX_FILE_SIZE", "1m")
 
 # Origins allowed to call the API from a browser (the React dashboard).
 FRONTEND_ORIGINS = [
