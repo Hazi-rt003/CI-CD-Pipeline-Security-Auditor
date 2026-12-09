@@ -44,11 +44,12 @@ class ScanAlreadyRunning(Exception):
         self.scan = scan
 
 
-def create_scan(db, location):
-    """Register a repository (if new) and create a pending scan for it.
+def create_scan(db, location, user):
+    """Register a repository (if new) and create a pending scan for it,
+    owned by the given user.
 
     Raises RepositoryError for invalid locations and ScanAlreadyRunning
-    if the repository already has a scan in progress.
+    if this user already has a scan of the repository in progress.
     """
 
     location = normalise_location(location)
@@ -68,6 +69,7 @@ def create_scan(db, location):
         active_scan = db.scalar(
             select(models.Scan).where(
                 models.Scan.repository_id == repository.id,
+                models.Scan.user_id == user.id,
                 models.Scan.status.in_(models.ACTIVE_STATUSES)
             )
         )
@@ -75,7 +77,9 @@ def create_scan(db, location):
         if active_scan is not None:
             raise ScanAlreadyRunning(active_scan)
 
-    scan = models.Scan(repository=repository, status=models.STATUS_PENDING)
+    scan = models.Scan(
+        repository=repository, user_id=user.id, status=models.STATUS_PENDING
+    )
     db.add(scan)
     db.commit()
     db.refresh(scan)

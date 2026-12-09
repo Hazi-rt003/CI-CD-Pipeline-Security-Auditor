@@ -9,3 +9,7 @@ pytest
 httpx
 reportlab
 openpyxl
+argon2-cffi
+pyjwt
+email-validator
+slowapi

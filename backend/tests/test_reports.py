@@ -8,7 +8,9 @@ from fastapi.testclient import TestClient
 from app.main import app
 from app.scanners.findings import create_finding
 from app.services import scan_service
-from tests.test_scan_api import VULNERABLE_REPOSITORY, reset_test_database
+from tests.test_scan_api import (
+    VULNERABLE_REPOSITORY, create_user, log_in, reset_test_database,
+)
 
 
 def malicious_scanner(repository_path):
@@ -38,6 +40,8 @@ def scan_id():
 
     with patch.dict(scan_service.SCANNERS, scanners, clear=True):
         with TestClient(app) as client:
+            create_user("alice@example.com")
+            log_in(client, "alice@example.com")
             response = client.post(
                 "/api/scans", json={"repository_url": VULNERABLE_REPOSITORY}
             )

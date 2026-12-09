@@ -61,7 +61,6 @@ export default function History() {
       <div className="page-header">
         <div>
           <h1>Scan history</h1>
-          <p className="muted">Every scan run, newest first.</p>
         </div>
         <label className="filter">
           <span className="muted small">Repository</span>

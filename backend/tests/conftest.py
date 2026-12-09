@@ -15,3 +15,5 @@ TEST_DATABASE_MARKER = "auditor-tests-"
 _test_directory = tempfile.mkdtemp(prefix=TEST_DATABASE_MARKER)
 os.environ["DATABASE_URL"] = f"sqlite:///{_test_directory}/test.db"
 os.environ["ALLOW_LOCAL_REPOSITORIES"] = "true"
+# Signing key for the test run only.
+os.environ["SECRET_KEY"] = "test-secret-key-that-is-long-enough-for-hs256-0123456789"

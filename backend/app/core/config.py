@@ -54,3 +54,21 @@ FRONTEND_ORIGINS = [
     ).split(",")
     if origin.strip()
 ]
+
+
+# --- Authentication ---------------------------------------------------
+
+# Key used to sign login and report-link tokens. Anyone who has
+# it can log in as any user, so it lives only in backend/.env (which is
+# git-ignored). Generate one with:
+#   python -c "import secrets; print(secrets.token_urlsafe(48))"
+SECRET_KEY = os.getenv("SECRET_KEY", "")
+
+ACCESS_TOKEN_MINUTES = int(os.getenv("ACCESS_TOKEN_MINUTES", "60"))
+# Session length when "Remember me" is ticked at login.
+REMEMBER_ME_DAYS = int(os.getenv("REMEMBER_ME_DAYS", "7"))
+
+PASSWORD_MIN_LENGTH = 10
+
+# Login attempts allowed per client IP (slowapi syntax).
+LOGIN_RATE_LIMIT = os.getenv("LOGIN_RATE_LIMIT", "5/minute")

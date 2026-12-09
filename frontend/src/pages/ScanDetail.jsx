@@ -170,17 +170,54 @@ export default function ScanDetail() {
 }
 
 function ReportMenu({ scanId }) {
+  const [error, setError] = useState(null);
+
+  async function download(format) {
+    setError(null);
+
+    try {
+      const link = document.createElement("a");
+      link.href = await api.reportUrl(scanId, format);
+      link.download = "";
+      link.click();
+    } catch (err) {
+      setError(err.message);
+    }
+  }
+
+  async function view() {
+    setError(null);
+    // Open the tab during the click so popup blockers allow it, then
+    // point it at the report once the link token has been fetched.
+    const tab = window.open("", "_blank");
+
+    try {
+      const url = await api.reportUrl(scanId, "html", false);
+
+      if (tab) {
+        tab.opener = null;
+        tab.location.href = url;
+      } else {
+        window.location.href = url;
+      }
+    } catch (err) {
+      tab?.close();
+      setError(err.message);
+    }
+  }
+
   return (
     <div className="report-actions">
-      <a className="button" href={api.reportUrl(scanId, "pdf")} download>
+      <button type="button" className="button" onClick={() => download("pdf")}>
         Download PDF
-      </a>
-      <a className="button" href={api.reportUrl(scanId, "excel")} download>
+      </button>
+      <button type="button" className="button" onClick={() => download("excel")}>
         Download Excel
-      </a>
-      <a className="button" href={api.reportUrl(scanId, "html", false)} target="_blank" rel="noreferrer">
+      </button>
+      <button type="button" className="button" onClick={view}>
         View report
-      </a>
+      </button>
+      {error && <p className="form-error small" role="alert">{error}</p>}
     </div>
   );
 }

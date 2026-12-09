@@ -1,11 +1,16 @@
 import { Link, NavLink, Route, Routes } from "react-router-dom";
 
+import { GuestOnly, RequireAuth, useAuth } from "./auth.jsx";
 import SettingsMenu from "./components/SettingsMenu.jsx";
 import Dashboard from "./pages/Dashboard.jsx";
 import History from "./pages/History.jsx";
+import Login from "./pages/Login.jsx";
+import Register from "./pages/Register.jsx";
 import ScanDetail from "./pages/ScanDetail.jsx";
 
 export default function App() {
+  const { user, logout } = useAuth();
+
   return (
     <>
       <header className="app-header">
@@ -16,19 +21,34 @@ export default function App() {
             </svg>
             <span>Pipeline Security Auditor</span>
           </Link>
-          <nav>
-            <NavLink to="/" end>Dashboard</NavLink>
-            <NavLink to="/history">Scan history</NavLink>
-          </nav>
+          {user ? (
+            <nav>
+              <NavLink to="/" end>Dashboard</NavLink>
+              <NavLink to="/history">Scan history</NavLink>
+            </nav>
+          ) : (
+            <span className="nav-spacer" />
+          )}
           <SettingsMenu />
+          {user && (
+            <div className="user-menu">
+              <span className="user-email" title={user.email}>{user.email}</span>
+              <button type="button" className="button-small" onClick={logout}>
+                Log out
+              </button>
+            </div>
+          )}
         </div>
       </header>
 
       <main className="container">
         <Routes>
-          <Route path="/" element={<Dashboard />} />
-          <Route path="/history" element={<History />} />
-          <Route path="/scans/:scanId" element={<ScanDetail />} />
+          <Route path="/login" element={<GuestOnly><Login /></GuestOnly>} />
+          <Route path="/register" element={<GuestOnly><Register /></GuestOnly>} />
+
+          <Route path="/" element={<RequireAuth><Dashboard /></RequireAuth>} />
+          <Route path="/history" element={<RequireAuth><History /></RequireAuth>} />
+          <Route path="/scans/:scanId" element={<RequireAuth><ScanDetail /></RequireAuth>} />
           <Route
             path="*"
             element={

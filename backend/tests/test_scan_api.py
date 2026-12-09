@@ -4,8 +4,11 @@ from unittest.mock import patch
 import pytest
 from fastapi.testclient import TestClient
 
+from app.api.auth_routes import limiter
+from app.auth.security import hash_password
 from app.core import config
-from app.database.session import Base, engine
+from app.database import models
+from app.database.session import Base, SessionLocal, engine
 from app.main import app
 from app.scanners.findings import SCANNER_DEPENDENCIES, create_finding
 from app.services import scan_service
@@ -49,15 +52,46 @@ def reset_test_database():
         )
 
     Base.metadata.drop_all(bind=engine)
+    limiter.reset()
+
+
+TEST_PASSWORD = "correct-horse-battery"
+
+
+def create_user(email, password=TEST_PASSWORD):
+    with SessionLocal() as db:
+        user = models.User(email=email, password_hash=hash_password(password))
+        db.add(user)
+        db.commit()
+        return user.id
+
+
+def log_in(client, email, password=TEST_PASSWORD, remember_me=False):
+    """Log in through the API and send the token with later requests."""
+
+    response = client.post("/api/auth/login", data={
+        "username": email, "password": password,
+        "remember_me": str(remember_me).lower(),
+    })
+    assert response.status_code == 200, response.text
+    client.headers["Authorization"] = f"Bearer {response.json()['access_token']}"
+    return response.json()
 
 
 @pytest.fixture
-def client():
+def anonymous_client():
     reset_test_database()
 
     with patch.dict(scan_service.SCANNERS, TEST_SCANNERS, clear=True):
         with TestClient(app) as test_client:
             yield test_client
+
+
+@pytest.fixture
+def client(anonymous_client):
+    create_user("alice@example.com")
+    log_in(anonymous_client, "alice@example.com")
+    return anonymous_client
 
 
 def test_full_scan_workflow(client):

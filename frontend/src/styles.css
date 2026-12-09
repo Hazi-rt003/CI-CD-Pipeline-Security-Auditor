@@ -13,8 +13,7 @@
      card edges) and keeps at least 3:1 contrast with the panels. The
      -text token is for text and keeps at least 4.5:1 (WCAG AA) on both
      the panels and its own -soft badge background. In light mode the
-     text shades are darker than the fills; in dark mode they match.
-     Re-check with Settings → Colour check after changing any of these. */
+     text shades are darker than the fills; in dark mode they match. */
   --critical: #b42318;
   --high: #d4461a;
   --medium: #b77b00;
@@ -438,7 +437,6 @@ input[type="text"], input[type="search"], select {
 }
 .settings-panel h2 { font-size: 1rem; }
 .settings-panel h3 { font-size: 0.9rem; margin: 0; }
-.settings-section p { margin: 4px 0 10px; }
 
 .segmented { border: 0; padding: 0; margin: 0; min-width: 0; }
 .segmented legend { font-weight: 600; font-size: 0.9rem; padding: 0; margin-bottom: 6px; }
@@ -456,14 +454,42 @@ input[type="text"], input[type="search"], select {
 .segmented input { position: absolute; opacity: 0; width: 1px; height: 1px; }
 .segmented label:has(input:focus-visible) { outline: 3px solid var(--focus); }
 
-.colour-check { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
-.colour-check th, .colour-check td { padding: 5px 4px; text-align: left; border-bottom: 1px solid var(--border); }
-.colour-check thead th { color: var(--muted); font-weight: 500; font-size: 0.8rem; }
-.colour-check tbody th { font-weight: 400; white-space: nowrap; }
-.colour-check .swatch { display: inline-block; vertical-align: middle; width: 4px; height: 18px; border-radius: 2px; margin-right: 8px; }
-.ratio { font-variant-numeric: tabular-nums; white-space: nowrap; }
-.ratio.pass { color: var(--ok-text); }
-.ratio.fail { color: var(--critical-text); font-weight: 600; }
-.check-summary { margin: 10px 0 0; font-size: 0.85rem; font-weight: 500; }
-.check-summary.pass { color: var(--ok-text); }
-.check-summary.fail { color: var(--critical-text); }
+
+/* Header: signed-in user */
+.nav-spacer { margin-left: auto; }
+.user-menu { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.user-email { color: var(--muted); font-size: 0.85rem; max-width: 200px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.button-small { font-size: 0.85rem; padding: 5px 10px; }
+.settings + .user-menu { margin-left: -12px; }
+
+/* Login and register */
+.loading-page { display: flex; justify-content: center; padding: 80px 0; }
+.auth-page { display: flex; justify-content: center; padding: 24px 0; }
+.auth-card { width: 100%; max-width: 420px; padding: 28px; }
+.auth-card h1 { font-size: 1.4rem; }
+.auth-card > .auth-brand { margin: 0 0 6px; color: var(--accent); font-weight: 700; font-size: 0.95rem; }
+.auth-card > p { margin: 6px 0 0; }
+.auth-body { margin-top: 20px; display: flex; flex-direction: column; gap: 14px; }
+.auth-body > p { margin: 0; }
+.auth-form { display: flex; flex-direction: column; gap: 14px; }
+.auth-form button[type="submit"] { padding: 9px 14px; }
+.field { display: flex; flex-direction: column; gap: 5px; }
+.field > span { font-weight: 500; font-size: 0.9rem; }
+.field input {
+  border: 1px solid var(--border); background: var(--surface); color: var(--text);
+  border-radius: 7px; padding: 9px 12px; font: inherit; min-width: 0;
+}
+.field input[aria-invalid="true"] { border-color: var(--critical); }
+.hint { color: var(--muted); font-size: 0.8rem; }
+.hint.invalid { color: var(--critical-text); }
+.checkbox { display: flex; gap: 10px; align-items: flex-start; cursor: pointer; }
+.checkbox input { margin: 4px 0 0; width: 16px; height: 16px; accent-color: var(--accent); flex-shrink: 0; }
+.checkbox span { display: flex; flex-direction: column; font-weight: 500; font-size: 0.9rem; }
+.checkbox small { font-weight: 400; font-size: 0.8rem; }
+.auth-switch { margin: 18px 0 0; text-align: center; font-size: 0.9rem; color: var(--muted); }
+.auth-body .alert, .auth-form .alert { margin: 0; }
+.report-actions .form-error { flex-basis: 100%; margin: 4px 0 0; }
+
+@media (max-width: 600px) {
+  .user-email { display: none; }
+}

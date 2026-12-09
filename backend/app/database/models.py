@@ -18,6 +18,19 @@ def utc_now():
     return datetime.now(timezone.utc)
 
 
+class User(Base):
+    __tablename__ = "users"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    # Always stored lowercase, so the unique index is case-insensitive.
+    email: Mapped[str] = mapped_column(String(320), unique=True, index=True)
+    password_hash: Mapped[str] = mapped_column(String(255))
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utc_now
+    )
+    scans: Mapped[list["Scan"]] = relationship(back_populates="user")
+
+
 class Repository(Base):
     __tablename__ = "repositories"
 
@@ -41,6 +54,11 @@ class Scan(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     repository_id: Mapped[int] = mapped_column(
         ForeignKey("repositories.id"), index=True
+    )
+    # Owner of the scan. Scans made before accounts existed have none and
+    # are not shown to anyone.
+    user_id: Mapped[int | None] = mapped_column(
+        ForeignKey("users.id"), index=True
     )
     status: Mapped[str] = mapped_column(String(20), default=STATUS_PENDING)
     commit_sha: Mapped[str | None] = mapped_column(String(64))
@@ -66,6 +84,7 @@ class Scan(Base):
     unknown_count: Mapped[int] = mapped_column(Integer, default=0)
 
     repository: Mapped[Repository] = relationship(back_populates="scans")
+    user: Mapped[User | None] = relationship(back_populates="scans")
     findings: Mapped[list["Finding"]] = relationship(
         back_populates="scan",
         cascade="all, delete-orphan"
